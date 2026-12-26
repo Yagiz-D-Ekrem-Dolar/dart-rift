@@ -37,6 +37,7 @@ __all__ = [
     "AnlikPlanlayici",
     "sabit_altornek",
     "VIDEO_PLANI",
+    "VIDEO_SANIYE_PLANI",
     "A95_PLANI",
 ]
 
@@ -188,4 +189,22 @@ A95_PLANI = (
     Bolum(0.0, 100.0, 10),
     Bolum(100.0, 250.0, 30),
     Bolum(250.0, 600.0, 10),
+)
+
+#: "Saniye saniye" video planı (2026-12-26, `video_anlik`): çarpmayı
+#: **mikrosaniyeden** saniyeye logaritmik, sonra her `0,2 s` ve her `1 s`.
+#:
+#: - `2e-5 - 1 s`, `300` kare, logaritmik: temas ve sıkışma (`~0,25 ms`),
+#:   şok cephesinin gövdeye yayılması, kazının başlaması. Kare oranı
+#:   `(5e4)^(1/300) = 1,037`; en erken kareler `dt ~ 4e-6 s` ile birkaç
+#:   adım arayla düşer (`2e-5`'ten önce kare yok: tek adım ayrılmaz).
+#: - `1 - 60 s`, `295` kare, `0,2 s` aralık: ejekta perdesi ve koni.
+#: - `60 - 600 s`, `540` kare, `1 s` aralık: kraterin ve koninin geç evresi.
+#:
+#: `t = 0` YOK (`t_sifir=False` ile kullanılır): gözlemci ilk kez ilk
+#: adımdan SONRA çağrılır, `t = 0` durumu ona hiç görünmez. Toplam `1135`.
+VIDEO_SANIYE_PLANI = (
+    Bolum(2.0e-5, 1.0, 300, log=True),
+    Bolum(1.0, 60.0, 295),
+    Bolum(60.0, 600.0, 540),
 )

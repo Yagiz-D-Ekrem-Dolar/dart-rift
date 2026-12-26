@@ -200,6 +200,17 @@ def main() -> int:
                     help="A80: her 25 adimda sonluluk; ilk bozulmada tani "
                          "(patlama_tani.json + npz) bu dizine yazilir. "
                          "Fizige dokunmaz; yalniz tani kosulari icin.")
+    # VIDEO (2026-12-26): ara an kareleri. Gozlemci yalniz OKUR (A80
+    # sozlesmesi) -> fizik ayni; bu iki bayrak KOSU KIMLIGINE GIRMEZ
+    # (asagida) ki video kosusu uretim kosusuyla ayni kimligi tasisin.
+    ap.add_argument("--video-anlik", type=Path, default=None,
+                    help="VIDEO: planlanan anlarda parcacik durumu bu dizine "
+                         "(her theta icin alt dizin) yazilir; "
+                         "dartrift.video_anlik. Fizige dokunmaz.")
+    ap.add_argument("--video-plan", default="saniye",
+                    choices=("saniye", "sinematik"),
+                    help="VIDEO kare plani (dartrift.anlik_plan): 'saniye' = "
+                         "2e-5-1 s log 300 + 1-60 s her 0,2 s + 60-600 s her 1 s")
     # ---------------- ADR-0050 literatur paketi (varsayilan KAPALI) -------
     g = ap.add_argument_group(
         "ADR-0050 literatur paketi",
@@ -541,6 +552,31 @@ def main() -> int:
             from dartrift.inference.patlama_tanisi import PatlamaGozlemcisi
 
             gozlemci = PatlamaGozlemcisi(a.patlama_tanisi)
+        if a.video_anlik is not None:
+            # VIDEO: her theta kendi alt dizinine; patlama tanisi da
+            # isteniyorsa ikisi SIRAYLA cagrilir (ikisi de yalniz okur).
+            from dartrift.video_anlik import (
+                VideoAnlikGozlemcisi,
+                theta_dizin_adi,
+                video_plani_zamanlari,
+            )
+
+            _vg = VideoAnlikGozlemcisi(
+                a.video_anlik / theta_dizin_adi(theta),
+                video_plani_zamanlari(a.video_plan, float(a.t_end)),
+                bilgi={"theta": [float(t) for t in np.ravel(theta)],
+                       "plan": a.video_plan, "t_end": float(a.t_end),
+                       "surum": surum, "spacing": float(a.spacing),
+                       "merdiven": list(merdiven),
+                       "sahne_tohum": int(sahne_kok)})
+            if gozlemci is None:
+                gozlemci = _vg
+            else:
+                _pg = gozlemci
+
+                def gozlemci(adim, t, dt, sol, _pg=_pg, _vg=_vg):
+                    _pg(adim, t, dt, sol)
+                    _vg(adim, t, dt, sol)
         y = ileri_kosu_merdiven(
             np.atleast_2d(theta), material=MALZEME, device=a.device,
             t_end=a.t_end, kademeler=merdiven, spacing=a.spacing,
@@ -592,9 +628,12 @@ def main() -> int:
     # Kod sürümü tek başına yeterli değil: aynı commit ve tasarım tohumu
     # farklı sahne tohumu, merdiven, CFL veya geç evre ayarıyla koşabilir.
     # Noktanın theta'sı ayrıca ensemble sürücüsünde satır başına sınanır.
+    # VIDEO bayraklari (`video_*`) kimlige GIRMEZ: gozlemci yalniz okur,
+    # fizik ayni. Boylece video bayragi olmayan kosularin kimligi de
+    # bayrak eklenmeden onceki haliyle BIT-AYNI kalir.
     kosu_kimligi = ayar_karmasi({
         "args": {k: str(v) if isinstance(v, Path) else v
-                 for k, v in vars(a).items()},
+                 for k, v in vars(a).items() if not k.startswith("video_")},
         "sahne": {**SAHNE, "root_seed": sahne_kok, **sahne_ek},
         "malzeme": _dc.asdict(MALZEME),
         "merdiven": merdiven,
@@ -650,6 +689,8 @@ def main() -> int:
         "n_tasarim_tam": int(tam_n),
         "gozlenebilirler": list(GOZLENEBILIRLER),
         "duvar_s": time.perf_counter() - t0,
+        **({"video_anlik": str(a.video_anlik), "video_plan": a.video_plan}
+           if a.video_anlik is not None else {}),
     }, indent=2), encoding="utf-8")
     print(f"\nyazildi: {a.out}  ve  {ozet}", flush=True)
     return 0
