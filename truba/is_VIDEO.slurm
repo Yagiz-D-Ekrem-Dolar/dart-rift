@@ -8,7 +8,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --time=14:00:00
 #SBATCH --array=0-2
-#SBATCH --exclude=kolyoz19,kolyoz9
+#SBATCH --exclude=kolyoz19,kolyoz9,kolyoz39
 #SBATCH -o /arf/scratch/egitimg16u1/driftclaude/ciktilar/VIDEO_%A_%a.out
 #SBATCH -e /arf/scratch/egitimg16u1/driftclaude/ciktilar/VIDEO_%A_%a.err
 
@@ -39,6 +39,11 @@ if [ ! -d "$WARP_CACHE_PATH" ] && [ -d "$KOK/.warp_cache_havuz$SLURM_ARRAY_TASK_
   cp -r "$KOK/.warp_cache_havuz$SLURM_ARRAY_TASK_ID" "$WARP_CACHE_PATH" || true
 fi
 source "$KOK/ortak_bas.sh"
+# 2026-12-26 (1734606_0 ve _2): kolyoz39'daki bir H200 nvidia-smi'de
+# GORUNDU ama Warp CUDA'yi BASLATAMADI ("no CUDA-capable device"); ensemble
+# noktayi DUSEN sayip rc=0 dondu. Warp'in kendisiyle sina.
+if ! python -c 'import sys, warp as wp; wp.config.quiet = True; wp.init(); sys.exit(0 if wp.is_cuda_available() else 1)'; then
+  echo "TESISAT SINAVI DUSTU: Warp CUDA baslatamadi (host $(hostname))"; exit 91; fi
 cd "$AGAC"
 
 i=$SLURM_ARRAY_TASK_ID
@@ -74,4 +79,7 @@ python scripts/faz5_ensemble_merdiven.py --device cuda:0 \
     --out "$KOK/video/${AD}.jsonl"
 rc=$?
 echo "VIDEO/$i ($AD) rc=$rc"
+# DUSEN nokta sessiz gecmez (kural 8): ensemble rc=0 donse de ozet sayar.
+if [ "$rc" -eq 0 ] && ! python -c "import json,sys; o=json.load(open('$KOK/video/${AD}.ozet.json')); sys.exit(0 if o['n_dusen'] == 0 and o['n_tamam'] == 1 else 1)"; then
+  echo "VIDEO/$i ($AD): nokta DUSTU ya da tamamlanmadi (ozet.json)"; exit 95; fi
 exit $rc
