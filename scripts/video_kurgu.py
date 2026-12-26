@@ -970,9 +970,9 @@ def s7_sonuc(b: Baglam):
         kat = Katman(b.W, b.H)
         kat.bolum("BÖLÜM 7", "600. saniye: sonuçlar")
         a = gecis(f / FPS, 0.3, 9.9, 0.5)
-        x0, y0 = b.W * 0.16, b.H * 0.22
-        kat.kutu((x0 - kat.px(30), y0 - kat.px(30), b.W * 0.84 + kat.px(30), y0 + kat.px(560)),
-                 alfa=0.62 * a)
+        x0, y0 = b.W * 0.12, b.H * 0.22
+        kat.kutu((x0 - kat.px(30), y0 - kat.px(30), b.W * 0.90 + kat.px(30), y0 + kat.px(560)),
+                 alfa=0.82 * a)
         sat = [("", "bu benzetim", "gözlem"),
                ("β (ham; DART doğrultusunda)", sayi(beta, 4),
                 "β = " + BETA_GOZ + "  (Cheng vd. 2023)"),
@@ -1145,7 +1145,7 @@ class Kodlayici:
 def komut_ciz(a) -> int:
     W = int(round(1920 * a.olcek / 2) * 2)
     H = int(round(1080 * a.olcek / 2) * 2)
-    kosu = Kosu(a.anlik, jsonl=a.jsonl, durum=a.durum, ad="ana")
+    kosu = Kosu(a.anlik, jsonl=a.jsonl, durum=a.durum, ad=a.ad)
     g = Goruntuleyici(W, H, device=a.cihaz)
     karsi = None
     g_yarim = None
@@ -1206,6 +1206,7 @@ def main(argv=None) -> int:
     c.add_argument("--anlik", required=True, type=Path)
     c.add_argument("--jsonl", type=Path)
     c.add_argument("--durum", type=Path)
+    c.add_argument("--ad", default="ana", help="ana kosunun adi (etiketlerde)")
     c.add_argument("--karsi", nargs=2, type=Path)
     c.add_argument("--karsi-jsonl", nargs=2, type=Path)
     c.add_argument("--sahne", default=",".join(SAHNELER))

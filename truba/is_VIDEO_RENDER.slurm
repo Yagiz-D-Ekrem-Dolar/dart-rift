@@ -4,7 +4,7 @@
 #SBATCH -J VRENDER
 #SBATCH -N 1
 #SBATCH -n 1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=8
 #SBATCH --gres=gpu:1
 #SBATCH --time=03:00:00
 #SBATCH --exclude=kolyoz19,kolyoz9,kolyoz39
@@ -53,10 +53,10 @@ if [ -n "${ONIZLEME:-}" ]; then
   EK+=(--onizleme "$ONIZLEME" --olcek "${OLCEK:-0.5}" --spp "${SPP:-4}" --ao "${AO:-4}")
 else
   CIKTI="$KOK/video/render/parca_$i.mp4"
-  EK+=(--spp "${SPP:-16}" --ao "${AO:-8}")
+  EK+=(--spp "${SPP:-32}" --ao "${AO:-16}")
 fi
 echo "VRENDER/$i sahne=${PARCALAR[$i]} kod: $AGAC_COMMIT cikti: $CIKTI"
-python scripts/video_kurgu.py ciz --anlik "$CD" --sahne "${PARCALAR[$i]}" \
+python scripts/video_kurgu.py ciz --anlik "$CD" --ad CD_kip --sahne "${PARCALAR[$i]}" \
     --cikti "$CIKTI" "${EK[@]}"
 rc=$?
 echo "VRENDER/$i rc=$rc"
