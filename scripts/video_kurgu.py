@@ -652,12 +652,28 @@ def dilim_goruntu(b: Baglam, k: dict, merkez, genislik: float, *, alan: str = "P
 
 
 # ------------------------------------------------------------ sahneler --
-def _bilgi_satiri(kosu: Kosu) -> str:
+def _theta_yazi(kosu: Kosu):
     th = kosu.theta
     if not th:
+        return None
+    return (sayi(th[0], 3), sayi(th[1], 0 if th[1] >= 100 else 1), sayi(100 * th[2], 1))
+
+
+def _bilgi_satiri(kosu: Kosu) -> str:
+    """Kısa iç yapı satırı. f, raporun tanımıyla blokların HEDEFLENEN hacim
+    payıdır (gerçekleşen kütle payı farklıdır: CD koşusunda %5 hedefe %13,5)."""
+    t = _theta_yazi(kosu)
+    if t is None:
         return ""
-    return (f"α_{{b}} = {sayi(th[0], 3)}  ·  Y_{{0}} = {sayi(th[1], 0 if th[1] >= 10 else 1)} Pa"
-            f"  ·  blok payı %{sayi(100 * th[2], 1)}")
+    return f"α_{{b}} = {t[0]}  ·  Y_{{0}} = {t[1]} Pa  ·  f = %{t[2]}"
+
+
+def _bilgi_uzun(kosu: Kosu) -> list:
+    t = _theta_yazi(kosu)
+    if t is None:
+        return ["", ""]
+    return [f"Bu koşu: blok gözenekliliği α_{{b}} = {t[0]} · matris dayanımı Y_{{0}} = {t[1]} Pa",
+            f"hedef blok hacim payı f = %{t[2]} · mavi-gri küreler: bloklar"]
 
 
 IMZA = ("Görüntü: SPH parçacıkları (konum, kütle, yoğunluk, basınç, hız) — NVIDIA Warp ile "
@@ -705,8 +721,7 @@ def s1_model(b: Baglam):
     plan = [(0.2, 4.8, ["Hedef: Dimorphos modeli — 177 × 174 × 116 m elipsoit, 4,30 × 10⁹ kg",
                         f"{sayi(kosu.n, 0)} SPH parçacığı: her küre bir parçacık "
                         "(yarıçapı kütlesinden, eşdeğer hacim)"]),
-            (5.2, 9.8, ["İç yapı (bu koşu):  " + _bilgi_satiri(kosu),
-                        "Kesit: elipsoidin x > 0 yarısı gösterilmiyor; mavi-gri küreler bloklar"]),
+            (5.2, 9.8, _bilgi_uzun(kosu)),
             (10.2, 15.8, ["Çözünürlük merdiveni: çarpma bölgesinde 0,35 m, dışa doğru 7 m",
                           "Mermiye yakın bölge 20 kat daha ince parçacıklarla çözülüyor"])]
     toplam = n1 + n2 + n3
@@ -738,7 +753,8 @@ def s1_model(b: Baglam):
         satir, a = altyazi_sec(ty, plan)
         kat.bolum("BÖLÜM 1", "Hedef modeli")
         kat.altyazi(satir, a)
-        kat.imza(IMZA)
+        kat.imza(IMZA if f < n1 else "Kesit: elipsoidin x > 0 yarısı gösterilmiyor · her küre "
+                 "bir SPH parçacığı (yarıçapı eşdeğer hacimden)")
         yield kat.uygula(ton_esle(rgb))
 
 
@@ -1081,7 +1097,7 @@ def s8_karsilastir(b: Baglam):
             th = kosu.theta or [float("nan")] * 3
             kat.yaz((x0, y0), ad, 34, (255, 205, 120), kalin=True)
             kat.yaz((x0, y0 + kat.px(48)), f"α_{{b}} = {sayi(th[0], 3)}   "
-                    f"Y_{{0}} = {sayi(th[1], 1)} Pa   blok %{sayi(100 * th[2], 1)}", 22)
+                    f"Y_{{0}} = {sayi(th[1], 1)} Pa   f = %{sayi(100 * th[2], 1)}", 22)
             d = kosu.defter(i)
             kat.yaz((x0, y0 + kat.px(84)), f"β(t) = {sayi(d['beta'], 3)}   kaçan kütle = "
                     f"{bilimsel(d['M_kacan'], 2)} kg", 22, (150, 215, 255))
