@@ -61,3 +61,5 @@ select = ["E", "F", "W", "I", "UP", "B"]
 # literaliyle eslesmez ve derleme duser. UP018 bunu "gereksiz" sanip
 # siliyordu — ADR-0010.
 "src/dartrift/warp_core/*.py" = ["UP018"]
+# Ayni neden: video goruntuleyicisinin Warp cekirdekleri (bvh_query_next `int&`).
+"scripts/video_render.py" = ["UP018"]
