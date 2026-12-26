@@ -68,6 +68,10 @@ P_IMP = MERMI_KUTLE * MERMI_HIZ
 #: `--durum` verilirse oradan okunur ve bununla karşılaştırılır.
 R_SAHNE = 76.38060309123854
 T_GECIS = 1.0
+#: şok sahnesinin sonu = kazı sahnesinin başı. Gerçek CD karelerinde basınç
+#: > 1 kPa bölgesi 0,03 s'de cismin en uzak noktasına (117,5 m) varıyor,
+#: 0,1 s'de hedefin %95'inde basınç sıfır (TRUBA, 1734623_0) — sahne boş kalmasın.
+T_SOK_SON = 0.04
 #: gözlemler (kaynaklı; benzetimden DEĞİL)
 BETA_GOZ = "3,61 (+0,19 / −0,25)"            # Cheng vd. 2023, Nature 616
 #: rapor Denklem 2 (ρ = 2.374,6 kg/m³): β_göz = 3,5418 (+0,188 / −0,247)
@@ -819,15 +823,36 @@ def s3_temas(b: Baglam):
                               (0.0, c[1], c[2] - 2.2), plan, "BÖLÜM 3", "Temas ve sıkışma")
 
 
+def sok_varis(kosu: Kosu, i0: int, i1: int, esik: float = 1.0e3):
+    """Basıncı `esik`i aşan hedef bölgesinin çarpma noktasından en uzak
+    hedef noktasına (ilk kare) %95 yaklaştığı ilk an — koşunun kendi
+    karelerinden; yoksa None. Döner: (t, r_uzak)."""
+    c = np.asarray(kosu.carpma, np.float64)
+    x0 = np.asarray(kosu.kare(kosu.mevcut[0])["x"], np.float64)[kosu.hedef]
+    r_uzak = float(np.linalg.norm(x0 - c, axis=1).max())
+    for i in range(i0, i1 + 1):
+        k = kosu.kare(i)
+        P = np.asarray(k["P"], np.float64)[kosu.hedef]
+        r = np.linalg.norm(np.asarray(k["x"], np.float64)[kosu.hedef] - c, axis=1)[P > esik]
+        if r.size and r.max() >= 0.95 * r_uzak:
+            return float(k["t"]), r_uzak
+    return None, r_uzak
+
+
 def s4_sok(b: Baglam):
     kosu = b.kosu
     i0 = kosu.indeks(1.0e-3)
-    i1 = kosu.indeks(0.1)
+    i1 = kosu.indeks(T_SOK_SON)
     c = kosu.carpma
-    plan = [(0.2, 4.0, ["Şok dalgası cismin içine yayılıyor ve hızla sönümleniyor",
+    t_var, r_uzak = sok_varis(kosu, i0, i1)
+    print(f"  S4: 1 kPa cephesi en uzak noktaya ({r_uzak:.1f} m) t = {t_var} s", flush=True)
+    ikinci = (f"~{sayi(t_var * 1e3, 0)} ms'de dalga cismin en uzak noktasına "
+              f"(~{sayi(r_uzak, 0)} m) ulaşıyor" if t_var is not None else
+              "Dalga cismin derinliklerine ilerliyor")
+    plan = [(0.2, 3.3, ["Şok dalgası cismin içine yarıküre biçiminde yayılıyor",
                         "Gözenekli malzeme (P–α modeli) ezilirken şokun enerjisini soğuruyor"]),
-            (4.2, 8.5, ["Bloklar (beyaz kontur) dalgayı kırıp saçıyor",
-                        "0,1 saniyede basınç, cismin kendi ağırlığının birkaç katına iniyor"])]
+            (3.5, 6.6, ["Beyaz kontur: kesitten geçen bloklar · renk: basınç (log ölçek)",
+                        ikinci])]
     yield from _dilim_sahnesi(b, i0, i1, 2, 9.0, 190.0, (0.0, c[1], c[2] - 2.2),
                               (0.0, 0.0, 0.0), plan, "BÖLÜM 4", "Şok cismin içinde")
 
@@ -839,7 +864,7 @@ def _hiz_renkli(kosu: Kosu, k: dict) -> np.ndarray:
 
 def s5_kazi(b: Baglam):
     kosu = b.kosu
-    i0 = kosu.indeks(1.0e-2)
+    i0 = kosu.indeks(T_SOK_SON)
     i_g = kosu.indeks(T_GECIS)
     i1 = kosu.indeks(20.0)
     sira = [(i, 2) for i in range(i0, i_g)] + [(i_g, 2 * FPS)] + \
@@ -854,7 +879,8 @@ def s5_kazi(b: Baglam):
                              "Renk: parçacık hızı (log ölçek); yavaş madde gri"]),
             (tg * 0.5 + 0.2, tg - 0.1,
              ["Ejekta perdesi yükseliyor — hızlı madde kraterin kenarından fırlıyor",
-              "Kaçış hızı yalnızca ~8,7 cm/s: fırlayan maddenin çoğu kaçıyor"]),
+              f"Dimorphos'tan kaçış hızı yalnızca ~{sayi(100 * kosu.v_esc, 1)} cm/s "
+              "(modelin kütlesi ve yarıçapından)"]),
             (tg, tg + 2.0, ["t = 1 s: geç evre geçişi (Raducan & Jutzi 2022)",
                             "Şok bitti; madde düşük ses hızlı granüler akış olarak modelleniyor"]),
             (tg + 2.2, sure, ["Zaman adımı ~4 µs'den ~4 ms'ye büyüyor: 600 saniye koşulabiliyor",
@@ -872,7 +898,8 @@ def s5_kazi(b: Baglam):
         d = kosu.defter(i)
         kat = Katman(b.W, b.H)
         kat.bolum("BÖLÜM 5", "Kazı ve ejekta perdesi")
-        kat.zaman(float(k["t"]), f"benzetim karesi {k['_i'] + 1} / {len(kosu.zaman)}")
+        kat.zaman(float(k["t"]), f"benzetim karesi {k['_i'] + 1} / {len(kosu.zaman)}"
+                  f"  ·  Δt = {zaman_yazi(float(k['dt']))}")
         kat.renk_cubugu("viridis", -2.0, 2.0, "hız [m/s]")
         kat.yaz((b.W - kat.px(48), kat.px(150)), f"β(t) = {sayi(d['beta'], 3)}", 28,
                 (255, 210, 140), hiza="sag")
@@ -919,7 +946,8 @@ def s6_koni(b: Baglam):
         d = kosu.defter(i)
         kat = Katman(b.W, b.H)
         kat.bolum("BÖLÜM 6", "Ejekta konisi")
-        kat.zaman(float(k["t"]), f"benzetim karesi {k['_i'] + 1} / {len(kosu.zaman)}")
+        kat.zaman(float(k["t"]), f"benzetim karesi {k['_i'] + 1} / {len(kosu.zaman)}"
+                  f"  ·  Δt = {zaman_yazi(float(k['dt']))}")
         gw, gh = kat.px(560), kat.px(330)
         kat.yapistir(egri_grafigi(kosu.defter_dizisi(i), float(k["t"]), gw, gh, olcek=kat.s * 1.6),
                      (b.W - gw - kat.px(30), kat.px(130)))
