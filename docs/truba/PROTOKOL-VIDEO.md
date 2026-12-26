@@ -62,3 +62,47 @@ her koşuda. Gözlemci (`dartrift.video_anlik`) yalnız okur (A80).
 
 3 × ~5–6 GPU-saat (H100) + görüntüleme ~1–3 GPU-saat. Aynı anda en çok
 3 + 4 GPU (kural 2: ≤ 20).
+
+## 7. NOTLAR (2026-12-26, koşular sürerken; yukarıdaki kurallar değişmedi)
+
+Kural 5/6 gereği hiçbir satır silinmedi; uygulamanın kurallardan ayrıldığı
+ya da onları ayrıntılandırdığı yerler yan yana yazılır.
+
+- **NOT 1 — §5 `ρ₀`.** Statik dosyada `ρ_katı` yok; `ρ₀` ilk kareden
+  (`t ≈ 23 µs`) geri çözülür: `ρ₀ = ρ α / α₀`. Ezilmemiş parçacıkta
+  (`α = α₀`) bu, ilk karenin yoğunluğunun kendisidir.
+- **NOT 2 — §5 `t < 0`.** "İlk karenin hızı" yerine **başlangıç koşulunun
+  hızı** kullanıldı (`6144,9 m/s`, `ê`): ilk karede temas eden ön
+  parçacıklar yavaşlamış oluyor (yerel duman koşusunda görüldü); onların
+  hızıyla `2,4 ms` geri taşıma mermiyi metrelerce bozuk gösterirdi.
+  Maddenin parantezindeki tanım ("serbest uçuş; başlangıç koşulu") budur.
+- **NOT 3 — §5 grafikler.** `β(t)` = `momentum_defteri` (koşunun
+  `impuls_egrisi`'yle aynı). **Kaçan kütle** raporun kendi tanımıyla:
+  `momentum_transfer` ölçütü (`r > 2R`, `v_r > v_kaçış`) × `4,2980e9 kg`
+  (Tablo 6 notu). Arşivdeki kayıt 0 / 77 son durumlarında bu yol Tablo 6'yı
+  verdi: `15,105` / `15,144` milyon kg, `β` `3,82356` / `3,98839`.
+- **NOT 4 — yön düzeltmesi (sonuç kartı).** `(β − 1) / cos²θ`,
+  `beta_gelenegi.gelenek_carpani` (ADR-0060); `θ` = kaçan **hedef**
+  maddesinin (defter ölçütü) net momentumu ile `ê` arasındaki açı. Arşiv
+  son durumlarında: `3,2278` (Tablo 6: `3,2056`, fark `%0,69`) ve `3,2016`
+  (`3,2065`, `%0,15`) — Tablo 6'nın `θ` yolu depoda bulunamadı. Bu yüzden
+  kayıt 0 / 77 için Tablo 6 **alıntılanır**; CD koşusu için bu yol
+  kullanılır ve videoda adıyla yazılır.
+- **NOT 5 — eklenen görselleştirme seçimleri** (videoda yazılır): uzak
+  ejekta için **piksel başına izdüşük kütle yoğunluğu** (kg/m²; benzetim
+  kütlesi, tane boyu varsayımı yok) — cisim dışındaki (elipsoit `q > 1,10`)
+  ve `1,5` pikselden küçük kalan parçacıklarda. Kesit görüntüsünde yalnız
+  elipsoidin içindeki `x > 0` parçacıkları gizlenir (ejekta tam görünür).
+  Gölge ve çevresel örtme (AO) ışık seçimidir.
+- **NOT 6 — basınç sayacı** hedef parçacıklarıyla sınırlı: mermi
+  kalıntısındaki sıkışmış alüminyum `0,8 ms`'de `42 GPa` gösteriyor (duman
+  koşusu); hedefteki zirve `~33 GPa` (`~0,13 ms`).
+- **NOT 7 — §4.1 ve §4.3 koda bağlandı** (`scripts/video_kurgu.py`): kare
+  eksikse her karede "EKSİK KOŞU: …" yazılır; karşılaştırma sahnesinin
+  "yeniden koşu" cümlesi yalnız `|Δβ|/β ≤ 0,01` ise çıkar, aksi halde
+  "aynı ayarlarla yeni koşu" ve fark yazılır.
+- **NOT 8 — düşen ilk deneme.** `1734606_0` ve `_2`, kolyoz39'daki bir
+  H200'ü Warp başlatamadığı için hiç koşmadan "tamam" göründü (ensemble
+  noktayı DÜŞEN sayıp `rc=0`). İş betiği artık Warp'la sınar ve düşen
+  noktayı `rc 95` sayar (`254ddc2`); ikisi `1734623` ile yeniden koşuldu,
+  arızalı denemenin dosyaları `*.dustu_1734606` adıyla saklandı.

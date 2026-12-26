@@ -75,6 +75,19 @@ B_GOZ_RHO = "2,54 (+0,19 / −0,25)"
 M_BULUT = "(1,6 ± 0,3) × 10⁷ kg"             # Lolachi vd. 2025, PSJ
 #: rapor Tablo 6 (yönü düzeltilmiş β − 1); burada HESAPLANMAZ, alıntıdır.
 RAPOR_TABLO6 = {"kayit00": "3,2056", "kayit77": "3,2065"}
+#: arşiv β'ları (HAVUZ durum npz'leri) — PROTOKOL-VIDEO §4.3 karşılaştırması
+BETA_ARSIV = {"kayit00": 3.8235622308470494, "kayit77": 3.988388065728788}
+
+
+def arsiv_uyumu(kosu) -> tuple[bool, float]:
+    """§4.3: `|β_video − β_arşiv| / β_arşiv ≤ 0,01` mi (ve bağıl fark)."""
+    if not kosu.y or not _sonlu(kosu.y[0]) or kosu.ad not in BETA_ARSIV:
+        return False, float("nan")
+    fark = abs(kosu.y[0] - BETA_ARSIV[kosu.ad]) / BETA_ARSIV[kosu.ad]
+    return fark <= 0.01, fark
+
+#: PROTOKOL-VIDEO §4.1: kare eksikse her karede yazılır (sessiz geçmez)
+EKSIK_ETIKETI = ""
 
 RENK_MATRIS = (0.56, 0.53, 0.49)
 RENK_BLOK = (0.34, 0.42, 0.52)
@@ -148,13 +161,20 @@ class Kosu:
         self.m = np.asarray(st["m"], np.float64)
         self.h = np.asarray(st["h"], np.float32)
         self.malzeme = np.asarray(st["malzeme"], np.int8)
+        self.alpha0 = np.asarray(st["alpha0"], np.float64)
         self.n = len(self.m)
         self.mevcut = sorted(int(p.name[5:10]) for p in self.dizin.glob("kare_*.npz"))
         if not self.mevcut:
             raise SystemExit(f"{self.dizin}: hic kare yok")
         self._onbellek: OrderedDict = OrderedDict()
         k0 = self.kare(self.mevcut[0])
-        self.r = kure_yaricaplari(self.m, k0["rho"])
+        # PROTOKOL-VIDEO §5: r = (3m / 4 pi rho0)^(1/3). rho0, ilk kareden
+        # (t ~ 23 us) geri cozulur: rho0 = rho alpha / alpha0 -- ezilmemis
+        # parcacikta (alpha = alpha0) ilk karenin yogunlugunun kendisi.
+        self.rho0 = (np.asarray(k0["rho"], np.float64) * np.asarray(k0["alpha"], np.float64)
+                     / self.alpha0)
+        self.r = kure_yaricaplari(self.m, self.rho0)
+        self.eksik = len(self.mevcut) < len(self.zaman)
         self.hedef = self.malzeme != MERMI
         self.M_h = float(self.m[self.hedef].sum())
         self.R = R_SAHNE
@@ -353,6 +373,9 @@ class Katman:
 
     def imza(self, metin: str):
         self.yaz((self.px(48), self.H - self.px(44)), metin, 19, (170, 176, 188))
+        if EKSIK_ETIKETI:
+            self.yaz((self.W - self.px(48), self.H - self.px(44)), EKSIK_ETIKETI, 22,
+                     (255, 120, 100), kalin=True, hiza="sag")
 
     def olcek(self, m_px: float, *, xy=None, renk=(235, 235, 235)):
         """Ölçek çubuğu (`m_px`: piksel başına metre)."""
@@ -986,8 +1009,16 @@ def s8_karsilastir(b: Baglam):
     i1 = min(len(A.zaman), len(B.zaman)) - 1
     kareler = list(range(i0, i1 + 1, 2)) + [i1] * (3 * FPS)
     n = len(kareler)
+    uy = [arsiv_uyumu(k) for k in (A, B)]
+    print(f"  S8 arsiv uyumu (PROTOKOL-VIDEO 4.3): kayit00 {uy[0]}  kayit77 {uy[1]}", flush=True)
+    if all(u for u, _ in uy):
+        ikinci = ("(rapor Tablo 6) — burada arşivdeki koşuların yeniden koşusu "
+                  f"(β farkı %{sayi(100 * max(f for _, f in uy), 2)})")
+    else:
+        ikinci = "(rapor Tablo 6) — aynı ayarlarla yeni koşular; β arşivden farklı: " + ", ".join(
+            f"%{sayi(100 * f, 2)}" if _sonlu(f) else "JSONL yok" for _, f in uy)
     plan = [(0.3, 6.0, ["Arşivdeki 0 ve 77 numaralı benzetimler: üç iç yapı özelliği de farklı",
-                        "(rapor Tablo 6) — aynı ayarlarla burada yeniden koşuldu"]),
+                        ikinci]),
             (6.3, n / FPS - 0.2, ["Matris dayanımı 28 Pa'ya karşı 3,4 Pa — yine de kaçan kütle ve",
                                   "yönü düzeltilmiş β − 1 neredeyse aynı: "
                                   "β tek başına iç yapıyı ayırt edemez"])]
@@ -1123,6 +1154,12 @@ def komut_ciz(a) -> int:
                  Kosu(a.karsi[1], jsonl=a.karsi_jsonl[1] if a.karsi_jsonl else None, ad="kayit77"))
         g_yarim = Goruntuleyici(W // 2, H, device=a.cihaz)
     b = Baglam(g=g, kosu=kosu, W=W, H=H, spp=a.spp, ao=a.ao, karsi=karsi, g_yarim=g_yarim)
+    global EKSIK_ETIKETI
+    eksikler = [k for k in (kosu, *(karsi or ())) if k.eksik]
+    if eksikler:
+        EKSIK_ETIKETI = "EKSİK KOŞU: " + ", ".join(
+            f"{k.ad} {len(k.mevcut)}/{len(k.zaman)} kare" for k in eksikler)
+        print("UYARI " + EKSIK_ETIKETI, flush=True)
     print(f"kosu: {kosu.dizin}  kare {len(kosu.mevcut)}/{len(kosu.zaman)}  n={kosu.n}  "
           f"R={kosu.R:.4f}  v_esc={kosu.v_esc:.5f}  carpma={np.round(kosu.carpma, 3).tolist()}",
           flush=True)
