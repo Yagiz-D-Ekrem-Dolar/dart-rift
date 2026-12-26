@@ -890,3 +890,14 @@ vekili, SBC kapısı.
 
 **Not:** `mu_f = 0,6` dilim özetlerinden doğrulandı (`malzeme_ek`), config
 varsayılanı 0,8'in koşulara geçmediği bir kez daha teyit edildi.
+
+### 2026-12-26 — çarpma videosu ([`truba/VIDEO-SONUC.md`](truba/VIDEO-SONUC.md))
+
+Kullanıcı isteği: çarpmayı saniye saniye anlatan bilimsel MP4; görüntü
+TRUBA'da benzetim motoruyla (Warp) GPU'da, **elle çizim yok**, "ASAP".
+Kurallar `docs/truba/PROTOKOL-VIDEO.md` (koşudan önce kilitli, §7 NOTLAR).
+Sonuç: `DART-RIFT_carpma_1080p.mp4` (1 dk 58 s, 3535 kare) + 720p kopya,
+§4 kabulü TAMAM; Kayıt 0 / 77 yeniden koşuları arşivle aynı β. Dosyalar
+ve sha256: VIDEO-SONUC §7. Kullanıcı dosyayı kendi parolasıyla `scp` ile
+indirir (MCP ikili dosya taşımaz). Öğrenilen: hesabın grup CPU sınırı 128
+(`AssocGrpCpuLimit`), kolyoz-cuda görev başına 16'nın katı çekirdek ister.

@@ -106,3 +106,5 @@ ya da onları ayrıntılandırdığı yerler yan yana yazılır.
   noktayı DÜŞEN sayıp `rc=0`). İş betiği artık Warp'la sınar ve düşen
   noktayı `rc 95` sayar (`254ddc2`); ikisi `1734623` ile yeniden koşuldu,
   arızalı denemenin dosyaları `*.dustu_1734606` adıyla saklandı.
+- **SONUÇ (2026-12-26):** üç koşu 1135/1135 kare, §4 kabulü TAMAM; video ve sayılar
+  [VIDEO-SONUC.md](VIDEO-SONUC.md).
